@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 780" preserveAspectRatio="none">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3a3a"/><stop offset=".55" stop-color="#2e5b46"/><stop offset="1" stop-color="#22402f"/></linearGradient>
+<radialGradient id="sun" cx=".5" cy=".35" r=".6"><stop offset="0" stop-color="#f6e7b4" stop-opacity=".45"/><stop offset="1" stop-color="#f6e7b4" stop-opacity="0"/></radialGradient>
+<linearGradient id="brass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f0c867"/><stop offset=".5" stop-color="#b98a2e"/><stop offset="1" stop-color="#7a5a1c"/></linearGradient>
+<linearGradient id="soil" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6e4d2c"/><stop offset="1" stop-color="#3a2716"/></linearGradient>
+<linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5a4028"/><stop offset="1" stop-color="#2a1e12"/></linearGradient>
+<pattern id="knot" width="24" height="16" patternUnits="userSpaceOnUse"><path d="M0 8q6-8 12 0t12 0M0 8q6 8 12 0t12 0" fill="none" stroke="#3a2a10" stroke-width="2"/></pattern>
+</defs>
+<rect width="360" height="780" fill="url(#sky)"/>
+<rect width="360" height="520" fill="url(#sun)"/>
+<!-- 遠處的菜畦與小苗 -->
+<g fill="#3f7a52" opacity=".75">
+<path d="M0 360q40-20 80 0t80 0t80 0t80 0t40 0V400H0z"/></g>
+<g fill="#6fae5c" opacity=".8">
+<path d="M22 352q4-16 8 0M40 350q5-18 10 0M300 352q4-16 8 0M322 350q5-18 10 0M60 356q3-12 6 0M282 356q3-12 6 0"/>
+<circle cx="34" cy="344" r="4" fill="#e07a5f"/><circle cx="316" cy="342" r="4" fill="#f2c14e"/></g>
+<!-- 溫室玻璃格（拱頂＋直窗） -->
+<g fill="none" stroke="url(#brass)" stroke-width="5">
+<path d="M8 470V150Q8 40 180 30Q352 40 352 150V470"/>
+<path d="M180 30V470M94 44V470M266 44V470"/>
+<path d="M8 150H352M8 290H352"/>
+</g>
+<g fill="none" stroke="#d9a843" stroke-width="2" opacity=".7">
+<path d="M8 150Q60 90 180 80Q300 90 352 150"/>
+<path d="M51 40V470M137 34V470M223 34V470M309 40V470"/></g>
+<g fill="#fff" opacity=".08"><path d="M14 150L60 60L80 60L30 150z"/><path d="M190 150L230 50L250 52L210 150z"/><path d="M14 290L40 160L56 160L28 290z"/></g>
+<!-- 吊掛的植物盆 -->
+<g><path d="M60 0V96" stroke="#d9a843" stroke-width="2"/><path d="M44 96h32l-6 22H50z" fill="#8a5a34" stroke="#d9a843" stroke-width="2"/><path d="M50 96q-10 16-8 34M60 96q0 18 2 30M70 96q10 14 8 30" stroke="#5fa04e" stroke-width="3" fill="none"/></g>
+<g><path d="M300 0V84" stroke="#d9a843" stroke-width="2"/><path d="M284 84h32l-6 22H290z" fill="#8a5a34" stroke="#d9a843" stroke-width="2"/><path d="M290 84q-10 18-6 36M310 84q8 16 6 32" stroke="#5fa04e" stroke-width="3" fill="none"/><circle cx="284" cy="120" r="4" fill="#c58ae0"/></g>
+<!-- 澆水銅管＋灑水頭 -->
+<g fill="none" stroke="url(#brass)" stroke-linecap="round"><path d="M352 200H240q-14 0-14 14v20" stroke-width="7"/></g>
+<path d="M216 234h20l-4 10h-12z" fill="url(#brass)"/>
+<g fill="#9fd8ee" opacity=".7"><circle cx="222" cy="256" r="2"><animate attributeName="cy" values="250;330" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/></circle><circle cx="230" cy="256" r="2"><animate attributeName="cy" values="250;330" dur="1.4s" begin=".5s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" begin=".5s" repeatCount="indefinite"/></circle></g>
+<!-- 主菜圃（植物種在這） -->
+<path d="M30 430h300l-12 70H42z" fill="url(#wood)" stroke="#d9a843" stroke-width="3"/>
+<rect x="38" y="448" width="284" height="14" fill="url(#knot)" opacity=".7"/>
+<ellipse cx="180" cy="432" rx="150" ry="14" fill="url(#soil)" stroke="#2a1a0e" stroke-width="2"/>
+<g fill="#4a3220"><circle cx="90" cy="432" r="2"/><circle cx="260" cy="430" r="2"/><circle cx="140" cy="436" r="1.5"/></g>
+<!-- 名牌小木樁 -->
+<g><rect x="286" y="396" width="4" height="36" fill="#8a5a34"/><rect x="272" y="384" width="32" height="16" rx="2" fill="#f9f0d6" stroke="#8a5a34" stroke-width="2"/></g>
+<!-- 地板與工具 -->
+<rect y="500" width="360" height="280" fill="#2a2016"/>
+<path d="M0 560H360M0 640H360M0 720H360" stroke="#000" stroke-opacity=".2"/>
+<g transform="translate(36 520)"><path d="M0 20h34l-4 24H4z" fill="#b98a2e" stroke="#5a4012" stroke-width="2"/><path d="M34 26q16-2 22-14" fill="none" stroke="#b98a2e" stroke-width="4"/><path d="M8 20q9-16 18 0" fill="none" stroke="#5a4012" stroke-width="3"/></g>
+<g transform="translate(300 510)"><path d="M0 0v50M-8 50h16" stroke="#8a5a34" stroke-width="4"/><path d="M-10 0h20l-4-14h-12z" fill="#b98a2e"/></g>
+</svg>
