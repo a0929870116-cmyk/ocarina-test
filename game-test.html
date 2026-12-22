@@ -509,6 +509,7 @@ Sfx.probe=function(){
 
   <!-- ===== 商店 ===== -->
   <div class="view" id="v-shop" hidden>
+    <button type="button" class="back" id="shop-back" data-go="ship" hidden>← 回船艙</button>
     <section class="page card" aria-labelledby="sp-h">
       <div class="preview">
         <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6"/></filter><linearGradient id="rbg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f6a0a8"/><stop offset=".2" stop-color="#f8c58a"/><stop offset=".4" stop-color="#f7e58a"/><stop offset=".6" stop-color="#a9dc9a"/><stop offset=".8" stop-color="#9cc8f0"/><stop offset="1" stop-color="#c3a6ee"/></linearGradient></defs></svg>
@@ -537,7 +538,12 @@ Sfx.probe=function(){
   <div class="view" id="v-ship" hidden>
     <section class="page card" aria-labelledby="ship-h">
       <div class="sec-head" style="margin:0 0 10px"><h2 id="ship-h">飛行船</h2><span class="rule"></span><svg class="tri" aria-hidden="true"><use href="#i-tri"/></svg></div>
+      <div class="tabs" role="tablist" id="ship-tabs" hidden style="margin-bottom:10px">
+        <button role="tab" aria-selected="false" data-st="ws">外觀・提煉工坊</button>
+        <button role="tab" aria-selected="true" data-st="cab">船艙</button>
+      </div>
       <iframe id="ship-frame" title="凱爾特飛船工坊" scrolling="no" style="display:block;width:100%;height:760px;border:0;border-radius:8px"></iframe>
+      <iframe id="cabin-frame" title="飛行船船艙" scrolling="no" hidden style="display:block;width:100%;height:900px;border:0;border-radius:8px"></iframe>
     </section>
   </div>
 
@@ -552,6 +558,22 @@ Sfx.probe=function(){
     <section class="page card" aria-labelledby="isle-h">
       <div class="sec-head" style="margin:0"><h2 id="isle-h"></h2><span class="rule"></span><svg class="tri" aria-hidden="true"><use href="#i-tri"/></svg></div>
       <div id="isle-body"></div>
+    </section>
+  </div>
+
+  <!-- ===== 第二冊：修理頁、歌之書（內容由 book2.js 產生） ===== -->
+  <div class="view" id="v-fix" hidden>
+    <button type="button" class="back" data-go="map">← 回地圖</button>
+    <section class="page card" aria-labelledby="fix-h">
+      <div class="sec-head" style="margin:0"><h2 id="fix-h"></h2><span class="rule"></span><svg class="tri" aria-hidden="true"><use href="#i-tri"/></svg></div>
+      <div id="fix-body"></div>
+    </section>
+  </div>
+  <div class="view" id="v-songs" hidden>
+    <button type="button" class="back" data-go="map">← 回地圖</button>
+    <section class="page card" aria-labelledby="songs-h">
+      <div class="sec-head" style="margin:0"><h2 id="songs-h">歌之書</h2><span class="rule"></span><svg class="tri" aria-hidden="true"><use href="#i-tri"/></svg><span class="cnt num" id="songs-cnt"></span></div>
+      <div id="songs-body"></div>
     </section>
   </div>
 
@@ -631,26 +653,42 @@ const STORY={1:['星光草原的小星星，一顆也不亮了。男孩吹起喚
 const SVK='olm_test_v1';
 function rdSave(){return OLMSave.read(SVK);}
 function wrSave(p){OLMSave.patch(SVK,p);}
-const COIN0=0, OPEN_COIN=30, MAXOPEN=12, NEED=40;   /* 金幣初始 0（新存檔從頭開始）；開島謝禮每島 30；可開第 1～12 島（12/16 起正式站）；星星罐 40 顆 */
+/* 第二冊《歌之書》（12/16）：看完禁書（open=12）後 book=2；星星罐改 30 顆＝修好一座島（fix＝已修好座數）。?b2=N：只看第二冊畫面（已修好 N 座），不結算、不存檔 */
+const B2Q=(()=>{const v=new URLSearchParams(location.search).get('b2');if(v==null)return -1;const n=Math.floor(Number(v));return n>=0&&n<=12?n:0;})();
+const B2=B2Q>=0||(()=>{const s=rdSave();return s.book===2&&(s.open|0)>=12;})();
+const NEED1=40, NEED2=30;
+const COIN0=0, OPEN_COIN=30, MAXOPEN=12, NEED=B2?NEED2:NEED1;   /* 金幣初始 0（新存檔從頭開始）；開島謝禮每島 30；可開第 1～12 島（12/11 起，測試站）；星星罐 40 顆 */
 const DEV=false;   /* 正式站：測試工具關閉（測試站 ocarina-beta 才有 ?dev=1） */   /* ?dev=1：測試捷徑（只看畫面，不存檔）；沒給 open 時當作 12 島全開 */
 const OPEN_Q=(()=>{const v=Math.floor(Number(new URLSearchParams(location.search).get('open')));return v>=1&&v<=12?v:(DEV?12:0);})();   /* ?open=N：只改畫面（測圖鑑），不結算、不存檔 */
 let JAR=0; const PEND=[];   /* PEND：這次載入時剛開的島（載入完成後依序播開島畫面） */
 const OPEN=(()=>{
   const sv=rdSave();let o=(sv.open>=0&&sv.open<=MAXOPEN)?(sv.open|0):0;
   let j=sv.jar==null?0:Math.max(0,sv.jar|0);
-  if(!OPEN_Q){
+  if(!OPEN_Q&&B2Q<0){
     let c=sv.coins==null?COIN0:(sv.coins|0);
-    while(j>=NEED&&o<MAXOPEN){j-=NEED;o++;PEND.push(o);c+=OPEN_COIN;}
-    if(o>=MAXOPEN)j=Math.min(j,NEED);
+    while(j>=NEED1&&o<MAXOPEN){j-=NEED1;o++;PEND.push(o);c+=OPEN_COIN;}
+    if(o>=MAXOPEN&&!B2)j=Math.min(j,NEED1);
     if(PEND.length){
       wrSave({jar:j,open:o,coins:c});
       try{OLMSave.patch(OLMSave.K.SHIP,function(sh){sh.isle=o<MAXOPEN?o+1:MAXOPEN;});}catch(e){}   /* 目前練習的島＝下一座要開的島（水晶碎片掉落依此） */
     }else if(sv.jar!=null&&(sv.jar|0)!==j)wrSave({jar:j});
   }
   JAR=j;
-  return OPEN_Q||o;
+  return OPEN_Q||(B2Q>=0?12:o);
 })();
-const NEXT=OPEN<MAXOPEN?OPEN+1:0;   /* 0＝能開的島都開了 */
+/* 第二冊結算：罐滿 30 顆修好一座島（可連修），謝禮金幣 30；FPEND＝這次載入剛修好的島（book2.js 播完成畫面） */
+const FPEND=[];
+const FIX=(()=>{
+  if(!B2)return 0;
+  if(B2Q>=0){JAR=Math.min(JAR,NEED2-1);return B2Q;}
+  const sv=rdSave();let f=Math.max(0,Math.min(12,sv.fix|0)),j=JAR,c=sv.coins==null?COIN0:(sv.coins|0);
+  while(j>=NEED2&&f<12){j-=NEED2;f++;FPEND.push(f);c+=OPEN_COIN;}
+  if(f>=12)j=Math.min(j,NEED2);
+  if(FPEND.length){wrSave({jar:j,fix:f,coins:c});try{OLMSave.patch(OLMSave.K.SHIP,function(sh){sh.isle=f<12?f+1:12;});}catch(e){}}
+  else if(sv.jar!=null&&(sv.jar|0)!==j)wrSave({jar:j});
+  JAR=j;return f;
+})();
+const NEXT=B2?(FIX<12?FIX+1:0):(OPEN<MAXOPEN?OPEN+1:0);   /* 0＝能開的島都開了（第二冊：都修好了） */
 const COINS_NOW=()=>{const s=rdSave();return s.coins==null?COIN0:(s.coins|0);};
 function renderCoins(){const e=$('coins');if(e)e.textContent=COINS_NOW();}
 function addCoins(d){wrSave({coins:COINS_NOW()+d});renderCoins();}
@@ -668,12 +706,21 @@ const CRIT=Object.fromEntries(ISLE_ART.data.map(d=>[d.n,[d.plant,d.animal]]));  
 function toParent(m){if(m&&m.type==='practice'&&!m.on&&window.__bookOn)return false;   /* 禁書播放中，外層背景音樂一律不恢復（避免兩首音樂打架） */
   try{if(parent!==window){parent.postMessage(m,'*');return true}}catch(e){}return false}
 
-/* 飛行船：第一次進來才載入工坊頁；之後每次進來叫它重讀存檔（練習頁可能剛掉了元素、完成了任務） */
+/* 飛行船：第一次進來才載入工坊頁；之後每次進來叫它重讀存檔（練習頁可能剛掉了元素、完成了任務）
+   第二冊（12/16）：多一個「船艙」分頁（cabin.html），預設開船艙；商店搬進臥艙衣櫃，導覽列不顯示商店 */
+let SHIP_TAB=B2?'cab':'ws';
 function openShip(){
-  const f=$('ship-frame');
-  if(!f.getAttribute('src'))f.src='ship-workshop.html';
-  else try{f.contentWindow.postMessage({type:'ship-refresh'},'*');}catch(e){}
+  const ws=SHIP_TAB==='ws',f=$(ws?'ship-frame':'cabin-frame');
+  $('ship-frame').hidden=!ws;$('cabin-frame').hidden=ws;
+  document.querySelectorAll('#ship-tabs [data-st]').forEach(b=>b.setAttribute('aria-selected',b.dataset.st===SHIP_TAB?'true':'false'));
+  if(!f.getAttribute('src'))f.src=ws?'ship-workshop.html':'cabin.html'+(B2Q>=0?'?b2='+B2Q:DEV?'?dev=1':'');
+  else try{f.contentWindow.postMessage({type:ws?'ship-refresh':'cabin-refresh'},'*');}catch(e){}
 }
+if(B2){$('ship-tabs').hidden=false;$('shop-back').hidden=false;
+  const sb=document.querySelector('.nav button[data-go="shop"]');if(sb){sb.hidden=true;sb.style.display='none';}
+  $('nav-in').style.gridTemplateColumns='repeat('+(CLASS_MODE0()?4:3)+',minmax(0,1fr))';
+  document.querySelectorAll('#ship-tabs [data-st]').forEach(b=>b.addEventListener('click',()=>{SHIP_TAB=b.dataset.st;openShip();}));}
+function CLASS_MODE0(){return new URLSearchParams(location.search).get('class')==='1';}
 function closeClassArc(){const o=$('classArc');if(o.hidden)return;o.hidden=true;$('classArcFrame').src='about:blank';try{$('class-frame').contentWindow.postMessage({type:'class-arc-closed'},'*');}catch(err){}}
 window.addEventListener('message',e=>{
   const d=e.data;
@@ -681,11 +728,12 @@ window.addEventListener('message',e=>{
   if(d&&d.type==='arcade-close'&&e.source===$('classArcFrame').contentWindow){closeClassArc();return;}
   if(d&&e.source===$('class-frame').contentWindow){if(d.type==='class-go'&&d.v)go(d.v);if(d.type==='class-music')toParent({type:'practice',on:!!d.off});if(d.type==='class-h'&&d.h>300)$('class-frame').style.height=Math.ceil(d.h)+'px';}
   if(d&&d.type==='ship-h'&&e.source===$('ship-frame').contentWindow&&d.h>200)$('ship-frame').style.height=Math.ceil(d.h)+'px';
+  if(d&&e.source===$('cabin-frame').contentWindow){if(d.type==='cabin-h'&&d.h>200)$('cabin-frame').style.height=Math.ceil(d.h)+'px';if(d.type==='cabin-go'&&['shop','songs','map'].includes(d.v))go(d.v);if(d.type==='cabin-top'){const y=$('ship-tabs').getBoundingClientRect().top+window.scrollY-12;window.scrollTo({top:Math.max(0,y),behavior:'smooth'});}}
 });
 
 /* 頁面切換（網址 # 後面只放 map / practice / shop / ship / isle / dex） */
 const CLASS_MODE=new URLSearchParams(location.search).get('class')==='1';   /* 班級帳號：多一個「課堂」分頁、預設開在課堂 */
-const VIEWS=['map','practice','shop','ship','isle','dex','class'];
+const VIEWS=['map','practice','shop','ship','isle','dex','class','fix','songs'];
 if(CLASS_MODE){$('nav-class').hidden=false;$('nav-in').classList.add('cls');
   /* 課堂：拿掉每週練習與動態樂譜，只留星空試煉（導覽改稱「小遊戲」） */
   ['wk-h','dy-h'].forEach(i=>{const e=$(i)&&$(i).closest('section');if(e)e.style.display='none';});
@@ -702,7 +750,7 @@ function show(v){
   if(v==='class')openClass();
   if(v!=='practice'){try{stopBlow();closeGame();}catch(e){}}
   VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v;});
-  const hi=(v==='isle'||v==='dex')?'map':v;
+  const hi=(v==='isle'||v==='dex'||v==='fix'||v==='songs')?'map':(B2&&v==='shop')?'ship':v;
   document.querySelectorAll('.nav button').forEach(b=>{if(b.dataset.go===hi)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   toParent({type:'practice',on:v==='practice'});   /* 進練習頁關背景音樂，離開再恢復 */
   try{elfOnShow(v);}catch(e){}
@@ -989,7 +1037,7 @@ function renderProgress(){
   $('pr-jar-t').textContent=JAR+' / '+NEED;
   $('pr-jar-bar').style.width=(JAR/NEED*100)+'%';
   $('jar-n').textContent=JAR;
-  $('jar-hint').textContent=!NEXT?'十二座島都開啟了！星星糖先存在罐子裡。':'再 '+(NEED-JAR)+' 顆星星糖，就能開啟第 '+NEXT+' 座島，島民會送上謝禮金幣。';
+  $('jar-hint').textContent=B2?(!NEXT?'十二座島都修好了！星星糖先存在罐子裡。':'再 '+(NEED-JAR)+' 顆星星糖，就能修好第 '+NEXT+' 座島的水晶設備。'):!NEXT?'十二座島都開啟了！星星糖先存在罐子裡。':'再 '+(NEED-JAR)+' 顆星星糖，就能開啟第 '+NEXT+' 座島，島民會送上謝禮金幣。';
   drawJar(JAR);
 }
 renderProgress();
@@ -1195,7 +1243,7 @@ const ELF={t:0,last:0,i:-1,shown:false,TIPS:[
   '準是本領，用心是靈魂。'
 ]};
 (function(){const a=document.querySelector('.avatar img'),i=$('elf-i').querySelector('img');if(a)i.src=a.src;})();
-function elfProgress(){return !NEXT?'所有的島都亮起來了！下一座島，還在雲後面偷看呢。':'星星罐有 '+JAR+' 顆了，再 '+(NEED-JAR)+' 顆就能開啟第 '+NEXT+' 島！';}
+function elfProgress(){if(B2)return !NEXT?'十二座島都修好了！大家都在等大合唱。':'星星罐有 '+JAR+' 顆了，再 '+(NEED-JAR)+' 顆就能修好第 '+NEXT+' 島！';return !NEXT?'所有的島都亮起來了！下一座島，還在雲後面偷看呢。':'星星罐有 '+JAR+' 顆了，再 '+(NEED-JAR)+' 顆就能開啟第 '+NEXT+' 島！';}
 function elfLine(first){
   if(first)return '嗨！我是陶笛精靈，今天也一起練習吧！'+elfProgress();
   ELF.i=(ELF.i+1+Math.floor(Math.random()*3))%(ELF.TIPS.length+1);   /* 帶一點隨機，避免固定順序 */
@@ -1575,8 +1623,10 @@ $('elf-b').addEventListener('click',()=>{$('elf-b').hidden=true;});
       typeIn(t,'十二座島，一座一座亮起來了。星星島，又開始唱歌囉。',()=>{const go=()=>{$('bk-stage').onclick=null;turn(finale);};const b=$('bk-next');if(!b)return;b.hidden=false;b.onclick=e=>{e.stopPropagation();go();};setTimeout(()=>{if($('bk-next'))$('bk-stage').onclick=go;},50);});
     };
     const finale=async()=>{
+      /* 看完禁書最後一頁＝進第二冊（只在真的開完 12 島時存檔；?dev、?open、?b2 預覽不存） */
+      if(!OPEN_Q&&B2Q<0&&OPEN>=MAXOPEN){const s0=rdSave();if(s0.book!==2){wrSave({book:2,fix:0});window.__b2new=true;}}
       shell(FIG('e3_chorus','900/1594','0 0 900 1594',''),
-        '<div class="bk-fin" id="fin-t"><b>第一冊・完</b><small>下學期，新的故事等著你！</small></div>'
+        '<div class="bk-fin" id="fin-t"><b>第一冊・完</b><small>下一冊《歌之書》，接著開始！</small></div>'
         +'<div class="bk-txt" id="bk-t" style="font-size:18px"></div>'
         +(SIG.url?'<div class="bk-sig" id="fin-sig"><small>冒險家簽名</small><img src="'+SIG.url+'" alt="你的簽名"></div>':'')
         +'<div class="orow"><button class="ob" id="bk-again" hidden>從頭再看</button><button class="ob go" id="bk-end" hidden>回地圖</button></div>',[.5,.2,1.7]);
@@ -1585,7 +1635,7 @@ $('elf-b').addEventListener('click',()=>{$('elf-b').hidden=true;});
       await wait(2600);const f=$('fin-t');if(!f)return;f.classList.add('on');
       await wait(1400);const t=$('bk-t');if(!t)return;say('n14_fin');
       typeIn(t,'謝謝你，用歌聲叫醒星星島。這趟冒險，先停在這裡。下學期，一起再唱下去吧！',()=>{const s=$('fin-sig');if(s)s.classList.add('on');
-        const a=$('bk-again'),e=$('bk-end');if(!a)return;a.hidden=false;e.hidden=false;a.onclick=()=>turn(intro);e.onclick=done;});
+        const a=$('bk-again'),e=$('bk-end');if(!a)return;a.hidden=false;e.hidden=false;a.onclick=()=>turn(intro);e.onclick=()=>{done();if(window.__b2new&&window.B2Enter)setTimeout(window.B2Enter,400);};});
     };
     intro();
   }
@@ -1604,10 +1654,11 @@ window.addEventListener('storage',e=>{
   if(e.key!==null&&e.key!==SVK)return;
   renderCoins();
   const v=rdSave();
-  if(!OPEN_Q&&(((v.jar|0)>=NEED&&OPEN<MAXOPEN)||(v.open!=null&&(v.open|0)!==OPEN)))location.reload();
+  if(!OPEN_Q&&B2Q<0&&(((v.jar|0)>=NEED&&(B2?FIX<12:OPEN<MAXOPEN))||(v.open!=null&&(v.open|0)!==OPEN)||(B2&&v.fix!=null&&(v.fix|0)!==FIX)))location.reload();
   else{syncJar();drawShop(shopG);}
 });
 show(location.hash.slice(1)||(CLASS_MODE&&new URLSearchParams(location.search).get('g')!=='1'?'class':''));   /* 訪客體驗課堂（g=1）預設開在地圖 */
 </script>
-
+<script src="book2.js"></script>
+<script src="island-grow.js?v=3"></script>   <!-- 第二冊：修好的島慢慢長大 -->
 </body></html>
