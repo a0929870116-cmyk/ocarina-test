@@ -54,13 +54,30 @@
     ['h', '1', '2', '4'].forEach(k => { const o = take(k); o.used = false; o.g.visible = false; });
 
     let ac, bus, music, rev; const FREQ = { 1: 523.25, 2: 587.33, 3: 659.25, 4: 698.46, 5: 783.99, 6: 880, 7: 987.77, 8: 1046.5, a: 1174.66, b: 1318.51 };
+    // iPhone 側邊開靜音時，Web Audio 預設沒聲音：改成「播放」類別就聽得到。外層頁也要設，離開時還原，才不會影響外層收音
+    let quiet, stuck = 0, before = null;
+    function loud() {
+      let ok = false; const ws = window.parent === window ? [window] : [window, window.parent], first = !before; if (first) before = [];
+      for (const w of ws) try { const a = w.navigator.audioSession; if (a) { if (first) before.push([a, a.type]); if (a.type !== 'playback') a.type = 'playback'; ok = true; } } catch (e) { }
+      if (ok || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !navigator.maxTouchPoints) return;
+      if (!quiet) { // 舊 iPhone 沒有這個設定：循環播一段無聲音檔，效果相同
+        const n = 4000, b = new DataView(new ArrayBuffer(44 + n)), t = (o, x) => [...x].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); t(0, 'RIFF'); b.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true); for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+        quiet = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))); quiet.loop = true; quiet.setAttribute('playsinline', '');
+      }
+      if (quiet.paused) { const p = quiet.play(); if (p) p.catch(() => { }); }
+    }
+    function sleep() { if (ac) { stuck = 0; ac.suspend(); } if (quiet) quiet.pause(); }
+    addEventListener('pagehide', () => { sleep(); (before || []).forEach(([a, t]) => { try { a.type = t; } catch (e) { } }); before = null; });
+    ['touchend', 'pointerup', 'click', 'keydown'].forEach(k => addEventListener(k, () => { if (ac && (ac.state !== 'running' || (quiet && quiet.paused))) wake(); }, true));
+    // iPhone 切出去、鎖屏後狀態會變成 'interrupted'；叫不醒就整組重建
     function wake() {
+      loud(); if (ac && ac.state !== 'running') { if (!stuck) stuck = Date.now(); else if (Date.now() - stuck > 600) { try { ac.close(); } catch (e) { } ac = null; stuck = 0; } } else stuck = 0;
       if (!ac) {
         ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); const wet = ac.createGain(), cv = ac.createConvolver(), n = ac.sampleRate * 1.6 | 0, ir = ac.createBuffer(2, n, ac.sampleRate);
         for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += ((Math.random() * 2 - 1) - y) * .35; d[i] = y * Math.exp(-i / ac.sampleRate * 3.6); } }
         rev = cv; cv.buffer = ir; wet.gain.value = .32; bus.connect(ac.destination); bus.connect(cv); cv.connect(wet); wet.connect(ac.destination); music = ac.createGain(); music.gain.value = 1; music.connect(bus);
       }
-      if (ac.state === 'suspended') ac.resume();
+      if (ac.state !== 'running') { const c = ac, p = c.resume(); if (p) p.then(() => { if (c === ac) stuck = 0; }).catch(() => { }); }
     }
     function tone(n, at = 0, len = .55, vol = .2, out = bus) {
       if (!ac) return; const t = ac.currentTime + at + .02, g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .04); g.gain.setValueAtTime(vol, t + Math.max(.05, len - .09)); g.gain.linearRampToValueAtTime(0, t + len); g.connect(out);
@@ -77,7 +94,7 @@
     /* ----- 狀態 ----- */
     const S = { mode: null, q: 0, seats: [], target: null, solved: false, spd: 1, bad: -1, n: 5, sel: null, notes: true, cars: null, car: 0, nb: 4 }, BPM = [60, 84, 116], NQ = 3, FR = n => `<span class="fr"><b>${n}</b><b>4</b></span>`, NUM = n => n === 8 ? '<b class="hi">1</b>' : `<b>${n}</b>`;
     S.notes = store.get('ocarina-train-notes') !== '0'; const open = () => S.mode === 'free' || S.mode === 'make';
-    let run = null, clock = 0, vel = 0; const now = () => ac && ac.state === 'running' ? ac.currentTime : clock, ord = l => l.slice().sort((a, b) => a.at - b.at), sig = l => ord(l).map(p => p.k).join(''), total = l => l.reduce((n, p) => n + KIND[p.k].d, 0);
+    let run = null, clock = 0, vel = 0; const now = () => performance.now() / 1000, ord = l => l.slice().sort((a, b) => a.at - b.at), sig = l => ord(l).map(p => p.k).join(''), total = l => l.reduce((n, p) => n + KIND[p.k].d, 0);
     const toList = a => { let t = 0; return a.map(k => { const p = { k: String(k), at: t }; t += KIND[k].d; return p; }); };
     const BANK = [[[2, 1, 1], [1, 1, 2], [2, 2]], [['h', 1, 2], [1, 'h', 1, 1], [2, 'h', 1], [1, 1, 'h', 1]], [['h', 'h', 2], [2, 1, 'h'], ['h', 1, 'h', 1], [1, 'h', 2]]]; let lastQ = '';
 
@@ -106,28 +123,34 @@
     /* ----- 唱：一拍有多長，由火車速度決定 ----- */
     function pitch(n) { wake(); S.n = n; const o = S.sel; if (o) { o.n = n; keep(); strip(); } if (!run) { if (o) sing(o.k, 0, .5, n); else tone(n, 0, .35, .2); } ui(); }
     function sing(k, delay, beat, n = 5) { if (k === 'h') { tone(n, delay, beat * .4, .2); tone(n, delay + beat / 2, beat * .4, .2); } else tone(n, delay, beat * KIND[k].d * .92, .2); }
-    function go(who, list) { wake(); hush(); if (who === 'free' || who === 'song') whistle(); if (who === 'song') turn(S.cars.findIndex(c => c.length), true); run = { who, list, t0: now() + (who === 'target' ? .35 : .95), beat: 60 / BPM[S.spd], n: -1, fired: new Set() }; ui(); }
+    // 自由坐、編一首歌：先用節拍器打一小節預備拍，火車才開；自由坐唱兩次就到站
+    function go(who, list) { wake(); hush(); if (who === 'song') turn(S.cars.findIndex(c => c.length), true); const beat = 60 / BPM[S.spd], pre = who === 'free' || who === 'song' ? S.nb : 0; run = { who, list, t0: now() + (pre ? .3 + pre * beat : who === 'target' ? .35 : .95), beat, n: -1 - pre, left: 2, fired: new Set() }; if (pre) { S.sel = null; strip(); $('q').innerHTML = '<span class="pre">預備' + '<i></i>'.repeat(pre) + '</span>'; } ui(); }
+    function click(at, hi) { bell(hi ? 2093 : 1568, at, .16); drum(at, true, hi ? .2 : .12); }
     function stop() { hush(); run = null; ui(); strip(); }
     const hush = () => { if (!ac) return; const o = bus; o.gain.setTargetAtTime(0, ac.currentTime, .03); bus = ac.createGain(); bus.connect(ac.destination); bus.connect(rev); };
     function whistle() { [[8, 0, .22], [8, .3, .42]].forEach(q => { tone(q[0], q[1], q[2], .07); tone(5, q[1], q[2], .06); }); }
     function runTick() {
       if (!run) return; const b = (now() - run.t0) / run.beat, L = run.who === 'target' ? run.list : S.seats;
-      const bn = Math.floor(b + .12 / run.beat); if (bn > run.n && bn < S.nb && bn >= 0) { run.n = bn; const dl = Math.max(0, run.t0 + bn * run.beat - now()); drum(dl, bn === 0, bn ? .11 : .2); L.forEach(p => { if (p.at === bn) sing(p.k, dl, run.beat, p.n); }); if (!calm) puffAt(); }
-      run.b = b; if (b >= S.nb) { const nx = run.who === 'song' ? S.cars.findIndex((c, k) => k > S.car && c.length) : 0; if (run.who === 'free' || (run.who === 'song' && nx > 0)) { if (nx > 0) turn(nx, true); run.t0 += S.nb * run.beat; run.n = -1; run.b = b - S.nb; } else if (run.who === 'song') { run = null; [5, 8].forEach((n, k) => bell(n, k * .14, .08)); burst(); say('到站了，這是你編的歌'); ui(); } else { const w = run.who; run = null; w === 'mine' ? judge() : listened(); ui(); } } strip2();
+      const bn = Math.floor(b + .12 / run.beat); if (bn > run.n && bn < 0) { run.n = bn; const k = bn + S.nb; if (k >= 0) { click(Math.max(0, run.t0 + bn * run.beat - now()), !k); [...$('q').querySelectorAll('i')].forEach((e, x) => e.classList.toggle('on', x <= k)); } }
+      if (bn > run.n && bn < S.nb && bn >= 0) { if (!bn && $('q').querySelector('.pre')) say(run.who === 'song' ? '聽聽看，這是你編的歌' : '坐幾個位子，就唱幾拍'); run.n = bn; const dl = Math.max(0, run.t0 + bn * run.beat - now()); drum(dl, bn === 0, bn ? .11 : .2); L.forEach(p => { if (p.at === bn) sing(p.k, dl, run.beat, p.n); }); if (!calm) puffAt(); }
+      run.b = b; if (b >= S.nb) { const nx = run.who === 'song' ? S.cars.findIndex((c, k) => k > S.car && c.length) : 0; if (run.who === 'free' && --run.left <= 0) { run = null; whistle(); say('唱完兩次，到站了'); ui(); } else if (run.who === 'free' || (run.who === 'song' && nx > 0)) { if (nx > 0) turn(nx, true); run.t0 += S.nb * run.beat; run.n = -1; run.b = b - S.nb; } else if (run.who === 'song') { run = null; [5, 8].forEach((n, k) => bell(n, k * .14, .08)); burst(); say('到站了，這是你編的歌'); ui(); } else { const w = run.who; run = null; w === 'mine' ? judge() : listened(); ui(); } } strip2();
     }
     function speed(k) { S.spd = k; if (run) { const b = (now() - run.t0) / run.beat; run.beat = 60 / BPM[k]; run.t0 = now() - b * run.beat; } if (S.mode === 'free') say('火車快或慢，座位都一樣'); ui(); }
 
-    /* ----- 五種玩法 ----- */
-    function start(m) { wake(); stop(); clear(); S.mode = m; S.q = 0; S.solved = false; $('start').hidden = $('end').hidden = $('sigs').hidden = true; seatsN(m === 'make' && [2, 3].includes(+store.get('ocarina-train-beats')) ? +store.get('ocarina-train-beats') : 4); $('hud').hidden = $('tray').hidden = $('strip').hidden = $('cards').hidden = false; S.n = 5; if (open()) { S.target = null; if (m === 'make') load(); else strip(); say(m === 'make' ? '選一個音，再請乘客上車' : '請乘客上車，坐幾格唱幾拍'); ui(); layout(); if (!store.get(SEEN[m])) help(); } else ask(); layout(); }
+    /* ----- 玩法：自由坐、闖關、編一首歌 ----- */
+    function start(m) { wake(); stop(); clear(); S.mode = m; S.q = 0; S.solved = false; $('start').hidden = $('end').hidden = $('sigs').hidden = true; seatsN(m === 'make' && [2, 3].includes(+store.get('ocarina-train-beats')) ? +store.get('ocarina-train-beats') : 4); $('hud').hidden = $('tray').hidden = $('strip').hidden = $('cards').hidden = false; S.n = 5; if (open()) { S.target = null; if (m === 'make') load(); else strip(); say(m === 'make' ? '選一個音，再請乘客上車' : '請乘客上車，坐幾格唱幾拍'); ui(); layout(); if (!store.get(SEEN[m])) help(); } else if (store.get(SEEN.quest)) ask(); else { strip(); ui(); say(''); after = ask; help(); } layout(); }
     function ask() { clear(); S.solved = false; let a; do a = pick(BANK[S.q]); while (a.join('') === lastQ); lastQ = a.join(''); S.target = toList(a); strip(); ui(); if (S.mode === 'listen') { say('仔細聽，誰搭了這班火車'); later(() => go('target', S.target), 500); } else say(S.mode === 'notes' ? '看音符，請乘客上車' : '看簡譜，請乘客上車'); }
     function listened() { say('換你請乘客上車'); }
     function judge() {
       const a = ord(S.seats), b = S.target; if (sig(S.seats) === b.map(p => p.k).join('')) { S.solved = true; S.q++; say(pick(['答對了，我們一起出發', '大家都坐對位子了'])); [1, 3, 5, 8].forEach((n, k) => bell(n, k * .1, .1)); burst(); strip(); ui(); later(() => S.q >= NQ ? finish() : ask(), 2600); return; }
       let k = 0; while (a[k] && b[k] && a[k].k === b[k].k) k++; S.bad = a[k] ? a[k].at : -1; say(S.mode === 'listen' ? '這裡不太一樣，再聽一次' : '這裡不太一樣，再看看'); drum(0, false, .2); strip();
     }
-    function finish() { S.solved = false; $('end').hidden = false; $('tray').hidden = $('strip').hidden = $('cards').hidden = true; $('endT').textContent = { listen: '你聽得出誰坐了火車', read: '你看得懂簡譜的拍子了', notes: '你認識音符家族了' }[S.mode]; $('endN').textContent = { listen: '看簡譜', read: '看音符', notes: '編一首歌' }[S.mode]; whistle(); }
-    const SEEN = { free: 'ocarina-train', make: 'ocarina-train-make' }; let timers = []; const later = (f, ms) => timers.push(setTimeout(f, ms)), cancel = () => { timers.forEach(clearTimeout); timers = []; };
-    function home() { cancel(); stop(); clear(); S.mode = null; S.solved = false; if (!$('help').hidden) shut(); ['hud', 'tray', 'strip', 'cards', 'cars', 'sigs', 'end'].forEach(k => $(k).hidden = true); $('start').hidden = false; seatsN(4); layout(); }
+    function finish() { S.solved = false; $('end').hidden = false; $('tray').hidden = $('strip').hidden = $('cards').hidden = true; $('endT').textContent = { listen: '你聽得出誰坐了火車', read: '你看得懂簡譜的拍子了', notes: '你認識音符家族了' }[S.mode]; const v = LV.indexOf(S.mode); store.set('ocarina-train-lv', (v + 1) % 3); $('endH').textContent = v < 2 ? `第 ${v + 1} 關到站了` : '三關都到站了'; $('endN').textContent = v < 2 ? `第 ${v + 2} 關` : '編一首歌'; whistle(); }
+    /* 闖關：聽一聽 → 看簡譜 → 看音符，下次從還沒過的那關接著玩 */
+    const LV = ['listen', 'read', 'notes'], LVN = ['聽一聽', '看簡譜', '看音符'], level = () => { const n = +store.get('ocarina-train-lv'); return n === 1 || n === 2 ? n : 0; }, menu = () => $('lvT').textContent = `第 ${level() + 1} 關 ${LVN[level()]}`;
+    // 說明分三種：整個遊戲、闖關、編歌，各在第一次自動跳出
+    const SEEN = { free: 'ocarina-train-open', quest: 'ocarina-train-quest', make: 'ocarina-train-make' }, topic = () => S.mode === 'make' ? 'make' : LV.includes(S.mode) ? 'quest' : 'free'; let after = null; let timers = []; const later = (f, ms) => timers.push(setTimeout(f, ms)), cancel = () => { timers.forEach(clearTimeout); timers = []; };
+    function home() { after = null; cancel(); stop(); clear(); S.mode = null; S.solved = false; if (!$('help').hidden) shut(); ['hud', 'tray', 'strip', 'cards', 'cars', 'sigs', 'end'].forEach(k => $(k).hidden = true); $('start').hidden = false; menu(); seatsN(4); layout(); }
 
     /* ----- 畫面文字與座位格 ----- */
     const say = t => $('q').textContent = t, STAR = 'M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.300L12 17.2 6.4 20.300l1.2-6.300L3 9.600l6.3-.8z';
@@ -142,21 +165,21 @@
     }
     function strip2() { const b = run ? run.b : -1; [...$('strip').children].forEach(e => { const a = +e.dataset.at, d = parseFloat(e.style.flexGrow) || 1; e.firstElementChild.style.width = Math.max(0, Math.min(1, (b - a) / d)) * 100 + '%'; }); }
     function ui() {
-      const free = open(), make = S.mode === 'make'; $('mode').textContent = { free: '自由坐', listen: '聽一聽', read: '看簡譜', notes: '看音符', make: '編一首歌' }[S.mode] || ''; $('stars').hidden = free; $('stars').innerHTML = Array.from({ length: NQ }, (_, k) => `<svg class="${k < S.q ? 'on' : ''}" viewBox="0 0 24 24"><path d="${STAR}"/></svg>`).join('');
+      const free = open(), make = S.mode === 'make'; $('mode').textContent = LV.includes(S.mode) ? `第 ${LV.indexOf(S.mode) + 1} 關` : ''; $('stars').hidden = free; $('stars').innerHTML = Array.from({ length: NQ }, (_, k) => `<svg class="${k < S.q ? 'on' : ''}" viewBox="0 0 24 24"><path d="${STAR}"/></svg>`).join('');
       $('keys').hidden = $('cars').hidden = !make; $('mode').hidden = free; $('sig').hidden = !free; $('sigT').innerHTML = `${FR(S.nb)}一節 ${S.nb} 拍`; [...$('sigs').children].forEach(e => e.setAttribute('aria-pressed', +e.dataset.b === S.nb)); [...$('keys').children].forEach(e => e.setAttribute('aria-pressed', +e.dataset.n === S.n)); $('eye').hidden = S.mode !== 'free'; $('eye').setAttribute('aria-pressed', S.notes); $('again').hidden = S.mode !== 'listen'; const on = run && (run.who === 'free' || run.who === 'song'); $('goT').textContent = on ? '停車' : '開車'; $('goI').setAttribute('d', on ? 'M7 5h10v14H7z' : 'M7 4l13 8-13 8z'); $('drive').disabled = !!S.solved || !!(run && !on); $('again').disabled = !!run || S.solved; [...document.querySelectorAll('#spd button')].forEach((e, k) => e.setAttribute('aria-pressed', k === S.spd)); [...document.querySelectorAll('#who button')].forEach(e => e.disabled = !!S.solved || !!(run && run.who !== 'free') || KIND[e.dataset.k].d > S.nb);
     }
     $('who').innerHTML = ['h', 1, 2, 4].map(k => `<button data-k="${k}" aria-label="${KIND[k].n}，${KIND[k].say}"><img src="img/p${k}.webp" alt=""><span class="${k === 'h' ? 'hf' : ''}">${'<i></i>'.repeat(k === 'h' ? 2 : k)}</span></button>`).join('');
     $('keys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button data-n="${n}" aria-label="${n === 8 ? '高音 1' : n}">${NUM(n)}</button>`).join(''); $('keys').onclick = e => { const b = e.target.closest('button'); if (b) pitch(+b.dataset.n); };
     $('eye').onclick = () => { S.notes = !S.notes; store.set('ocarina-train-notes', S.notes ? 1 : 0); say(S.notes ? '音符卡出來了' : '音符卡收起來了'); strip(); ui(); };
     $('who').onclick = e => { const b = e.target.closest('button'); if (b) { board(b.dataset.k); ui(); } };
-    $('drive').onclick = () => { wake(); if (run && (run.who === 'free' || run.who === 'song')) return stop(); if (S.mode === 'make') { if (!S.cars.flat().length) return say('先請一位乘客上車'); say('聽聽看，這是你編的歌'); return go('song'); } if (S.mode === 'free') { if (!S.seats.length) return say('先請一位乘客上車'); say('坐幾個位子，就唱幾拍'); return go('free'); } if (total(S.seats) < 4) return say(`還有 ${4 - total(S.seats)} 個空位`); S.bad = -1; strip(); go('mine'); };
+    $('drive').onclick = () => { wake(); if (run && (run.who === 'free' || run.who === 'song')) { stop(); return say(S.mode === 'make' ? '選一個音，再請乘客上車' : '請乘客上車，坐幾格唱幾拍'); } if (S.mode === 'make') { if (!S.cars.flat().length) return say('先請一位乘客上車'); return go('song'); } if (S.mode === 'free') { if (!S.seats.length) return say('先請一位乘客上車'); return go('free'); } if (total(S.seats) < 4) return say(`還有 ${4 - total(S.seats)} 個空位`); S.bad = -1; strip(); go('mine'); };
     $('again').onclick = () => { wake(); say('仔細聽'); go('target', S.target); }; $('spd').onclick = e => { const b = e.target.closest('button'); if (b) { wake(); speed(+b.dataset.s); } };
     $('cars').onclick = e => { const b = e.target.closest('button'); if (!b || run) return; wake(); turn(+b.dataset.c, true); say(`第 ${S.car + 1} 節車廂`); }; $('sig').onclick = () => { $('sigs').hidden = !$('sigs').hidden; $('sig').setAttribute('aria-expanded', !$('sigs').hidden); }; $('sigs').onclick = e => { const b = e.target.closest('button'); if (b) { meter(+b.dataset.b); $('sig').setAttribute('aria-expanded', false); } }; $('sigs').innerHTML = [2, 3, 4].map(n => `<button data-b="${n}">${FR(n)}一節 ${n} 拍</button>`).join(''); addEventListener('pointerdown', e => { if (!$('sigs').hidden && !e.target.closest('#sigs,#sig')) { $('sigs').hidden = true; $('sig').setAttribute('aria-expanded', false); } });
-    $('homeB').onclick = home; document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => start(b.dataset.m)); $('endN').onclick = () => start({ listen: 'read', read: 'notes', notes: 'make' }[S.mode]); $('endA').onclick = () => start(S.mode);
+    $('homeB').onclick = home; document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => start(b.dataset.m === 'quest' ? LV[level()] : b.dataset.m)); $('endN').onclick = () => start({ listen: 'read', read: 'notes', notes: 'make' }[S.mode]); $('endA').onclick = () => start(S.mode);
 
     /* ----- 陶笛精靈說明：和毛球精靈一樣的輕短音 ----- */
-    let sayT = 0; function help() { stop(); $('help').hidden = false; clearTimeout(sayT); const mk = S.mode === 'make'; document.querySelectorAll('#help [data-h]').forEach(e => e.hidden = (e.dataset.h === 'make') !== mk); const q = [...document.querySelectorAll('#help p:not([hidden])')].flatMap(p => { const t = p.textContent; p.innerHTML = [...t].map(c => `<span class="ch off">${c}</span>`).join(''); return [...p.children]; }); let k = 0; $('teller').classList.add('talk'); const st = () => { if (k >= q.length) return $('teller').classList.remove('talk'); q[k++].classList.remove('off'); if (k % 3 === 1) tone(pick([5, 6, 8]), 0, .08, .035); sayT = setTimeout(st, 55); }; if (calm) q.forEach(e => e.classList.remove('off')); else st(); $('ok').focus({ preventScroll: true }); }
-    function shut() { clearTimeout(sayT); document.querySelectorAll('.ch.off').forEach(e => e.classList.remove('off')); $('help').hidden = true; store.set(SEEN[S.mode === 'make' ? 'make' : 'free'], 1); }
+    let sayT = 0; function help() { stop(); $('help').hidden = false; clearTimeout(sayT); const tp = topic(); document.querySelectorAll('#help [data-h]').forEach(e => e.hidden = e.dataset.h !== tp); const q = [...document.querySelectorAll('#help p:not([hidden])')].flatMap(p => { const t = p.textContent; p.innerHTML = [...t].map(c => `<span class="ch off">${c}</span>`).join(''); return [...p.children]; }); let k = 0; $('teller').classList.add('talk'); const st = () => { if (k >= q.length) return $('teller').classList.remove('talk'); q[k++].classList.remove('off'); if (k % 3 === 1) tone(pick([5, 6, 8]), 0, .08, .035); sayT = setTimeout(st, 55); }; if (calm) q.forEach(e => e.classList.remove('off')); else st(); $('ok').focus({ preventScroll: true }); }
+    function shut() { clearTimeout(sayT); document.querySelectorAll('.ch.off').forEach(e => e.classList.remove('off')); $('help').hidden = true; store.set(SEEN[topic()], 1); const f = after; after = null; if (f) f(); }
     $('guide').onclick = () => { wake(); help(); }; $('ok').onclick = () => { wake(); shut(); }; addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('help').hidden) shut(); else if (S.mode) home(); } });
 
     /* ----- 鏡頭：座位格永遠對齊在座位正下方 ----- */
@@ -172,14 +195,14 @@
     function puffAt() { const s = puffs[puffK++ % puffs.length]; s.userData.t = 0; s.position.set(X0 - 2.47, FL + 2, 0); }
     const sparks = Array.from({ length: 40 }, () => { const s = W.glow('#ffd76a', .4, 0); s.userData.l = 0; scene.add(s); return s; }); function burst() { if (calm) return; sparks.forEach(s => { s.position.set(rnd(-2.6, 2.6), 1.8, .9); s.userData.v = [rnd(-1.5, 1.5), rnd(2, 5), rnd(0, 1)]; s.userData.l = 1; }); }
     function update(dt) {
-      clock += dt; const t = clock; if (!calm) W.wind.value = t; runTick(); const tv = run ? BPM[S.spd] / 60 * 1.5 : S.solved ? 3 : S.mode ? 0 : 1.2; vel += (tv - vel) * Math.min(1, dt * 2.2); if (!calm) scroll += vel * dt; const span = CW * NC; chunks.forEach((g, k) => g.position.x = ((k * CW + scroll) % span + span) % span - span / 2 + CW / 2 - CW); { const vw = (dist + 16) * Math.tan(cam.fov * Math.PI / 360) * cam.aspect + CW / 2 + 2; chunks.forEach(g => g.visible = Math.abs(g.position.x - camX) < vw); } wheels.forEach(([g, r]) => g.rotation.z = scroll / r); train.position.y = calm ? 0 : Math.abs(Math.sin(scroll * 3.1)) * .018 * Math.min(1, vel);
+      clock += dt; const t = clock; if (!calm) W.wind.value = t; runTick(); const tv = run && run.b >= 0 ? BPM[S.spd] / 60 * 1.5 : S.solved ? 3 : S.mode ? 0 : 1.2; vel += (tv - vel) * Math.min(1, dt * 2.2); if (!calm) scroll += vel * dt; const span = CW * NC; chunks.forEach((g, k) => g.position.x = ((k * CW + scroll) % span + span) % span - span / 2 + CW / 2 - CW); { const vw = (dist + 16) * Math.tan(cam.fov * Math.PI / 360) * cam.aspect + CW / 2 + 2; chunks.forEach(g => g.visible = Math.abs(g.position.x - camX) < vw); } wheels.forEach(([g, r]) => g.rotation.z = scroll / r); train.position.y = calm ? 0 : Math.abs(Math.sin(scroll * 3.1)) * .018 * Math.min(1, vel);
       const b = run ? run.b : -9; wagons[S.nb].p.forEach((m, k) => { const on = b >= k && b < k + 1; m.emissiveIntensity += ((on ? 1.3 : 0) - m.emissiveIntensity) * Math.min(1, dt * 14); });
       S.seats.forEach(o => { o.t = Math.min(1, o.t + dt * 2.6); const u = calm ? 1 : o.t, on = run && run.who !== 'target' && b >= o.at && b < o.at + o.d, f = on ? b - o.at : 0; o.sing += ((on ? 1 : 0) - o.sing) * Math.min(1, dt * 12); const beat = on ? Math.abs(Math.sin((o.k === 'h' ? f * 2 : f) * Math.PI)) : 0; o.g.position.set(o.x, FL + .2 + (1 - u) * -1 + Math.sin(u * Math.PI) * 1.3 + (o.k === 'h' ? beat * .28 : o.sing * .1) + (S.solved ? Math.abs(Math.sin(t * 6 + o.at)) * .22 : 0) + (S.bad === o.at ? Math.abs(Math.sin(t * 5)) * .1 : 0), (1 - u) * 2.2 - .05); const q = 1 + .06 * o.sing * (o.k === 'h' ? beat : 1) + (o.k !== 'h' && on ? .025 * Math.sin(t * 9) : 0); o.g.scale.set(2 - q, q, 2 - q); o.g.rotation.z = calm ? 0 : Math.sin(t * 1.8 + o.at) * .025 + (on && o.k !== 'h' ? Math.sin(f * Math.PI) * .07 : 0); if (on && !calm && Math.random() < dt * 5) { const s = sparks[Math.random() * 40 | 0]; if (s.userData.l <= 0) { s.position.set(o.x + rnd(-.3, .3), FL + 1.5, .6); s.userData.v = [rnd(-.3, .3), 1.2, .2]; s.userData.l = .8; } } });
       sparks.forEach(s => { const d = s.userData; if (d.l <= 0) { s.material.opacity = 0; return; } d.l -= dt * .8; d.v[1] -= dt * 3; s.position.x += d.v[0] * dt; s.position.y += d.v[1] * dt; s.position.z += d.v[2] * dt; s.material.opacity = Math.max(0, d.l) * .9; });
       puffs.forEach(s => { const d = s.userData; d.t += dt; const u = d.t / 2.2; if (u >= 1) { s.material.opacity = 0; s.position.y = -20; return; } s.position.x += (vel * .9 + .2) * dt; s.position.y += (1.1 - u * .6) * dt; s.scale.setScalar(.5 + u * 1.7); s.material.opacity = .85 * (1 - u); });
       if (!S.mode && !calm && Math.floor(t * 1.3) !== Math.floor((t - dt) * 1.3)) puffAt();
     }
-    layout(); let raf, last = 0; const loop = q => { raf = requestAnimationFrame(loop); const dt = Math.min(.05, (q - last) / 1000 || 0); last = q; update(dt); renderer.render(scene, cam); }; raf = requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (run) stop(); if (ac) ac.suspend(); } });
+    menu(); layout(); if (!store.get(SEEN.free)) help(); let raf, last = 0; const loop = q => { raf = requestAnimationFrame(loop); const dt = Math.min(.05, (q - last) / 1000 || 0); last = q; update(dt); renderer.render(scene, cam); }; raf = requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (run) stop(); sleep(); } });
     [...document.querySelectorAll('#start [data-m]')].forEach(b => b.disabled = false); if (document.fonts) document.fonts.ready.then(layout);
     window.train = { S, start, home, board, update, layout, draw: () => renderer.render(scene, cam), halt: () => cancelAnimationFrame(raf), get run() { return run; }, info: renderer.info, build, scene, KIND };
   }
