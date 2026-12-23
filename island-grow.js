@@ -14,7 +14,7 @@
     return Math.min(3,Math.max(m,FIX-n));
   }
   function status(n){   /* 點島時的說明：現在長到哪、下一階怎麼來 */
-    const s=stage(n);if(s===3)return '這座島長到最漂亮了！';
+    const s=stage(n);if(s===3)return '這座島變得最漂亮了！';
     const need=s+1-(FIX-n);
     return (FIX+need<=12?'再修好 '+need+' 座島':'吹島之歌拿'+MEDAL[s+1])+'，就會'+NAME[s+1]+'。';
   }
@@ -94,8 +94,10 @@
   }
   const lg=document.querySelector('#v-map .legend');
   if(lg){const b=document.createElement('button');b.type='button';b.className='gw-q';b.textContent='島怎麼長大的？';b.onclick=openHelp;lg.classList.add('gw-l');lg.appendChild(b);}
+  let wait1=0;
   function firstTime(){
-    if(FIX<1||document.getElementById('v-map').hidden||!document.getElementById('layer').hidden)return;
+    if(FIX<1||document.getElementById('v-map').hidden)return;
+    if(!document.getElementById('layer').hidden){clearTimeout(wait1);wait1=setTimeout(firstTime,500);return;}   /* 「修好了」等彈窗還開著：等關掉再出現，不要疊在上面 */
     try{
       if(B2Q>=0){if(sessionStorage.getItem('olm_grow_pv'))return;sessionStorage.setItem('olm_grow_pv','1');}
       else{const r=OLMSave.read('olm_elf_v1')||{};if(r.tips&&r.tips.grow)return;OLMSave.patch('olm_elf_v1',o=>{o.tips=o.tips||{};o.tips.grow=1;});}
@@ -115,5 +117,5 @@
   const _show=window.show;     /* 挑戰完島之歌回到地圖時，重算一次 */
   window.show=function(v){const r=_show.apply(this,arguments);if(v==='map'){setTimeout(firstTime,900);draw();}return r;};
 
-  setTimeout(firstTime,400);setTimeout(draw,450);
+  setTimeout(firstTime,900);setTimeout(draw,450);
 })();
