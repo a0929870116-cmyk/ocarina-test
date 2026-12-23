@@ -184,7 +184,7 @@ button:focus-visible,[role=button]:focus-visible{outline:3px solid #1d6fd1;outli
 <body>
 <div class="phone" id="ph">
   <div class="abs hud">
-    <a class="pill" href="game-test.html#ship">← 返回</a>
+    <a class="pill" id="labBack" href="game-test.html#ship">← 返回</a>
     <span class="pill">研究室</span>
     <span class="pill">水晶碎片 <b id="hv">0</b>・食物 <b id="fv">0</b></span>
   </div>
@@ -264,6 +264,7 @@ button:focus-visible,[role=button]:focus-visible{outline:3px solid #1d6fd1;outli
 {
 const $=id=>document.getElementById(id);
 const ph=$('ph'),sheet=$('sheet');
+(function(){const q=new URLSearchParams(location.search).get('back')||'';if(q.charAt(0)==='?')$('labBack').href='game-test.html'+q+'#ship';})();   /* 帶回名字、課堂等參數 */
 const DEV=false;   /* 正式站：測試工具關閉（測試站 ocarina-beta 才有 ?dev=1） */
 /* ===== 資料 ===== */
 const SYSN=['星光','月光','彩虹','雲','螢光','燈籠','星塵','海','音符','極光','雪','影'];   /* 12 系依島（暫定） */

@@ -275,7 +275,7 @@ function extra(r){const x=$('extra');let h='';
   if(r===4)h=`<p class="hint">${FIX<12?'修好下一座島，就會多一個。':fin(4)?'十二座島的謝禮都到齊，長廊已經是華麗完成版了！':'十二座島的謝禮都到齊了！上面的魔法陣可以把長廊升級成華麗完成版。'}</p>`;
   x.innerHTML=h;
   x.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(!toParent({type:'cabin-go',v:b.dataset.go}))location.href='game-test.html'+location.search+'#'+b.dataset.go;});
-  const gl=$('goLab');if(gl)gl.onclick=()=>{try{(window.top||window).location.href='bio-lab.html';}catch(e){location.href='bio-lab.html';}};
+  const gl=$('goLab');if(gl)gl.onclick=()=>{try{const w=window.parent,g=/game-test/.test(w.location.pathname);w.location.href='bio-lab.html'+(g?'?back='+encodeURIComponent(w.location.search):'');}catch(e){location.href='bio-lab.html';}   /* 12/23：留在遊戲框裡，不跳出外殼，存檔才會繼續上雲 */};
   const bn=$('buyNext');if(bn)bn.onclick=()=>buy(ORDER.find(id=>!C.fur.includes(id)));
 }
 $('mcbox').onclick=e=>{const g=e.target.closest('[data-clear]');if(g&&!busy){pick[+g.dataset.clear]=null;sfx('tap');drawRoom();}};
