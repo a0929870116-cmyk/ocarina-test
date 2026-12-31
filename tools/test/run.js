@@ -5,9 +5,9 @@
    測不到：真手機的麥克風、喇叭、iPhone 切換 App 的行為。 */
 const os=require('os'),L=require('./lib'),want=process.argv[2]||'';
 (async()=>{
-  const save=require('./save'),prac=require('./practice');
+  const save=require('./save'),prac=require('./practice'),pc=require('./playcandy');
   const site=await L.serve(),b=await L.chromium.launch({args:prac.args}),cloud=new L.Cloud();
-  const all=Object.entries(Object.assign({},prac.tests(b,site,cloud),save.tests(b,site,cloud))).filter(x=>x[0].includes(want)),n=all.length;let bad=0;
+  const all=Object.entries(Object.assign({},prac.tests(b,site,cloud),save.tests(b,site,cloud),pc.tests(b,site))).filter(x=>x[0].includes(want)),n=all.length;let bad=0;
   await Promise.all(Array.from({length:Math.max(2,Math.min(4,os.cpus().length))},async()=>{
     while(all.length){const [name,fn]=all.shift();
       try{await fn();console.log('✓ '+name);}catch(e){bad++;console.log('✗ '+name+'\n   '+String(e.message).slice(0,400));}}}));
