@@ -57,13 +57,16 @@ ul.errs li b{font-weight:800}
 .vol{height:8px;border-radius:5px;background:#fff8;border:1.5px solid var(--ink-2);overflow:hidden;margin-top:6px}
 .vol i{display:block;height:100%;width:0;background:var(--green)}
 [hidden]{display:none!important}
+#fixBox{border:2.5px solid var(--ink);border-radius:14px;background:#fff8;padding:12px;margin:0 0 10px;text-align:center}
+#fixBox p{margin:0}#fixHead{font-size:19px;font-weight:700}#fixHow{margin:2px 0 0!important;font-size:16px}
 </style>
 <script src="save-core.js?v=2"></script>
 <script src="sfx.js"></script>
 <script src="wk-core.js?v=3"></script>
-<script src="feedback.js"></script>
+<script src="feedback.js?v=2"></script>
 <script src="acc.js?v=4"></script>   <!-- 自動配和弦、合成伴奏 -->
-<script src="practice-set.js?v=1"></script>   <!-- 模式、速度、樂器、音量 -->
+<script src="practice-set.js?v=13"></script>   <!-- 模式、速度、樂器、音量 -->
+<script src="play-stage.js?v=6"></script>   <!-- 吹奏中、吹完的畫面 -->
 <script>if(window.Sfx){Sfx.auto('.back','nav');Sfx.auto('.btn:not(#goBtn):not(#stopBtn)','tap');}</script>
 </head>
 <body>
@@ -111,6 +114,7 @@ ul.errs li b{font-weight:800}
   <section class="card" id="resCard" hidden>
     <h2>這次的結果</h2>
     <div class="verdict" id="verdict"></div>
+    <div id="fixBox" hidden><p id="fixHead"></p><p id="fixHow"></p></div>
     <div class="sum">
       <div><b id="sPitch">–</b><span>音準正確</span></div>
       <div><b id="sBeat">–</b><span>節拍正確</span></div>
@@ -192,13 +196,13 @@ function drawScore(){
     const up=st<4;
     el('line',{x1:up?x+5.2:x-5.2,x2:up?x+5.2:x-5.2,y1:y,y2:up?y-26:y+26,stroke:ink,'stroke-width':1.5},g);
     // 簡譜數字＋點
-    const ty=bottom+38;
-    const num=el('text',{x:x,y:ty,'font-size':15,'font-weight':800,'text-anchor':'middle',fill:ink},g,jpNum(n.midi));
+    const ty=bottom+40;
+    const num=el('text',{x:x,y:ty,'font-size':20,'font-weight':800,'text-anchor':'middle',fill:ink},g,jpNum(n.midi));
     const d=jpDot(n.midi);
-    if(d===-1)el('circle',{cx:x,cy:ty+5,r:1.7,fill:ink},g);
-    if(d>=1)el('circle',{cx:x,cy:ty-15,r:1.7,fill:ink},g);
-    if(d===2)el('circle',{cx:x,cy:ty-21,r:1.7,fill:ink},g);
-    const badge=el('text',{x:x,y:ty+22,'font-size':10.5,'font-weight':800,'text-anchor':'middle',fill:ink2},g,'');
+    if(d===-1)el('circle',{cx:x,cy:ty+6,r:1.7,fill:ink},g);
+    if(d>=1)el('circle',{cx:x,cy:ty-19,r:1.7,fill:ink},g);
+    if(d===2)el('circle',{cx:x,cy:ty-24,r:1.7,fill:ink},g);
+    const badge=el('text',{x:x,y:ty+20,'font-size':10.5,'font-weight':800,'text-anchor':'middle',fill:ink2},g,'');
     n.g=g;n.head=head;n.hl=hl;n.badge=badge;n.num=num;
     n.stems=g.querySelectorAll('line');
     g.addEventListener('click',()=>selectNote(n.i));
@@ -309,6 +313,7 @@ function describe(r){
   else{
     if(r.pitch==='high')tags.push({c:'mid',t:'音偏高 '+Math.round(Math.abs(r.cents))+' 音分'});
     else if(r.pitch==='low')tags.push({c:'mid',t:'音偏低 '+Math.round(Math.abs(r.cents))+' 音分'});
+    else if(r.pitch==='wrong'&&r.near)tags.push({c:'bad',t:r.near==='leak'?'偏高很多，手指可能沒按緊':'偏低很多，氣多送一點'});
     else if(r.pitch==='wrong')tags.push({c:'bad',t:'吹成 '+jpName(r.played)+'，應該是 '+jpName(n.midi)});
     if(r.timing==='early')tags.push({c:'mid',t:'拍子太早 '+Math.abs(r.terr).toFixed(1)+' 拍'});
     else if(r.timing==='late')tags.push({c:'mid',t:'拍子太晚 '+Math.abs(r.terr).toFixed(1)+' 拍'});
@@ -444,7 +449,7 @@ async function startRun(){
   $('goBtn').hidden=true;$('stopBtn').hidden=false;$('goBtn').disabled=false;
   $('tol').disabled=true;OLM_SET.lock(true);
   setLive(useAcc?'前奏':'預備',listen?'':useAcc?'先聽前奏，倒數完再吹':'聽 4 拍，第 5 拍開始吹');['gauge','gText'].forEach(id=>$(id).hidden=listen);$('volBar').parentNode.hidden=listen;$('stopBtn').textContent=listen?'⏹ 停止':'⏹ 中途停止（這次不算）';
-  notifyParent(true);
+  notifyParent(true);OLM_STG.begin(run);
   loop();
 }
 function killClicks(r){if(!r||!r.nodes)return;if(r.acc){r.acc.stop();r.acc=null;}r.nodes.forEach(x=>{try{x.o.onended=null;x.o.stop();}catch(e){}try{x.o.disconnect();x.g.disconnect();}catch(e){}});r.nodes=[];}
@@ -454,7 +459,7 @@ function keepAwake(on){
   if(!on){if(awake)awake.release().catch(()=>{});awake=null;return;}
   if(!awake&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{if(run)awake=w;else w.release();}).catch(()=>{});
 }
-function doneUi(){keepAwake(false);$('liveBox').hidden=true;$('stopBtn').hidden=true;$('goBtn').hidden=false;$('tol').disabled=false;OLM_SET.lock(false);}
+function doneUi(){keepAwake(false);$('liveBox').hidden=true;$('stopBtn').hidden=true;$('goBtn').hidden=false;$('tol').disabled=false;OLM_SET.lock(false);OLM_STG.end();}
 function stopRun(){
   window.Sfx&&Sfx.mic(false);
   if(run){run.done=true;killClicks(run);run=null;}
@@ -482,7 +487,7 @@ function loop(){
     else{
       const b=bi-r.ci;
       const cur=NOTES.find(n=>b>=n.beat&&b<n.beat+n.dur);
-      NOTES.forEach(n=>n.hl.setAttribute('opacity',cur&&n===cur?.55:0));
+      NOTES.forEach(n=>n.hl.setAttribute('opacity',cur&&n===cur?.55:0));OLM_STG.at(cur);
       setLive(cur?jpNum(cur.midi):'',cur?'第 '+(cur.bar+1)+' 小節':'');
       if(b>=TOTAL_BEATS)setLive('✓',r.listen?'聽完了':'吹完了，分析中…');
     }
@@ -505,9 +510,9 @@ function loop(){
   if(voiced&&bi>=r.ci&&bi<r.ci+TOTAL_BEATS){
     const m=median(r.hist),nr=Math.round(m);
     const tb=(now-r.outLat-0.1-r.S)/r.beat,tn=NOTES.find(n=>tb>=n.beat&&tb<n.beat+n.dur);
-    if(tn){showGauge((m-tn.midi)*100,nr);r.gT=now;}
+    if(tn){showGauge((m-tn.midi)*100,nr);OLM_STG.pitch(tn,(m-tn.midi)*100);r.gT=now;}
   }
-  if(r.gT&&now-r.gT>0.35){$('gNeedle').style.opacity=.15;$('gText').textContent=' ';r.gT=0;}
+  if(r.gT&&now-r.gT>0.35){$('gNeedle').style.opacity=.15;$('gText').textContent=' ';OLM_STG.quiet();r.gT=0;}
   if(now>=r.S+(TOTAL_BEATS+0.6)*r.beat){finish();}
 }
 function finish(){
@@ -550,6 +555,10 @@ function showResult(res,r){
   const fb=$('fbTxt');let fbt='';
   try{if(s.counted&&r&&window.OLM_FB)fbt=OLM_FB.longNoteFeedback(r.frames,NOTES,r.S,r.beat,r.outLat);}catch(e){}
   fb.hidden=!fbt;fb.textContent=fbt?'🎵 吹奏小回饋：'+fbt:'';
+  /* 音不準怎麼改：一次只說一件事，有這句就先收起拍子和長音的小字 */
+  const rows=res.map(x=>({midi:x.n.midi,bar:x.n.bar+1,cents:x.cents,miss:x.miss,pitch:x.pitch})),b=OLM_FB.bias(rows),h=s.counted?OLM_FB.tuneHint(rows):null;
+  res.forEach((x,i)=>{x.near=OLM_FB.between(rows[i],b);});
+  $('fixBox').hidden=!h;if(h){$('fixHead').textContent=h.head;$('fixHow').textContent=h.how;off.textContent='';fb.hidden=true;if(h.i>=0)NOTES[h.i].hl.setAttribute('opacity',.55);}
   const ul=$('errList');ul.innerHTML='';
   if(!s.bad.length){const li=document.createElement('li');li.textContent='沒有要改的地方，繼續保持！';ul.appendChild(li);}
   s.bad.forEach(r=>{
@@ -561,7 +570,8 @@ function showResult(res,r){
     li.addEventListener('click',()=>selectNote(n.i));
     ul.appendChild(li);
   });
-  $('resCard').scrollIntoView({behavior:'smooth',block:'nearest'});
+  const fix=h&&h.i>=0?NOTES[h.i]:h||!s.bad.length?null:s.bad[0].n;   /* 吹完先只標一個要改的音，按「看每個音」才全部標出來 */
+  OLM_STG.result({counted:s.counted,perfect:s.perfect,note:fix,paint:all=>NOTES.forEach((n,i)=>{const c=colorOf(res[i]);paintNote(n,all?c:n===fix?'var(--amber)':c==='var(--green)'?c:'var(--ink)',all?badgeOf(res[i]):'');n.hl.setAttribute('opacity',!all&&n===fix?.55:0);})});
 }
 function selectNote(i){
   if(!lastRes||run)return;
@@ -580,7 +590,8 @@ function leave(){
   if(history.length>1)history.back();else location.href='game-test.html';
 }
 $('back').addEventListener('click',leave);
-OLM_SET.mount($('setBox'),m=>{$('goBtn').textContent=RUNLBL[m];});
+OLM_SET.mount($('setBox'),m=>{if(OLM_STG.on)OLM_STG.goText();else $('goBtn').textContent=RUNLBL[m];});
+OLM_STG.mount({title:'基本指法 1-1',tol:()=>parseFloat($('tol').value),paint:paintNote,count:()=>Math.min(3,Core.partT(TASK)<=(P.part[TASK.id]|0)||Core.taskDone(P,TASK)?3:P.part[TASK.id]|0),runs:()=>P.part[TASK.id]|0,go:u=>{notifyParent(false);stopRun();closeMic();location.href=u;}});OLM_STG.redraw();
 OLM_SET.song('basic-1-1',75,TASK.speed);   /* 100% ＝ ♩=75，80% ＝ ♩=60 */
 $('goBtn').addEventListener('click',startRun);
 $('stopBtn').addEventListener('click',()=>{stopRun();notifyParent(true);});
@@ -591,6 +602,6 @@ window.addEventListener('pagehide',()=>{notifyParent(false);closeMic();});
 window.__wk={NOTES,judge,summarize,describe,detectPitch};
 })();
 </script>
-<script src="tour.js?v=3"></script>   <!-- 新手導覽 -->
+<script src="tour.js?v=4"></script>   <!-- 新手導覽 -->
 </body>
 </html>

@@ -9,7 +9,7 @@ const MODES=[
   ['listen','聆聽','先聽一遍，這次不用吹，也不算次數。'],
   ['solo','單獨吹奏','只有節拍聲，自己吹吹看。'],
   ['acc','跟著伴奏吹','只有伴奏，旋律交給你。']];
-let o={},base=60,key='',def=100,box=null,cb=null,locked=false;
+let o={},base=60,key='',def=100,box=null,cb=null,locked=false,once='';
 const q=s=>box.querySelector(s);
 const num=(v,lo,hi,d)=>{v=Number(v);return v>=lo&&v<=hi?v:d;};
 function load(){o=OLMSave.read(KEY);if(!MODES.some(m=>m[0]===o.mode))o.mode='follow';if(!OLM_ACC.INST.some(i=>i[0]===o.inst))o.inst='piano';o.vol=num(o.vol,10,100,60);if(!o.spd||typeof o.spd!=='object')o.spd={};}
@@ -59,5 +59,7 @@ function song(k,tempo,teacher){
   def=teacher?100:Math.max(50,Math.min(100,Math.round(60/base*20)*5));
   render();
 }
-g.OLM_SET={mount,song,bpm,lock(b){locked=b;render();},get mode(){return o.mode;},get inst(){return o.inst;},get vol(){return o.vol/100;}};
+g.OLM_SET={mount,song,bpm,lock(b){locked=b;render();},get mode(){return once||o.mode;},
+  /* 「聽示範」是自己的按鈕，只聽這一次，不改選好的吹法；設定裡不放「聆聽」，以前存成聆聽的改回跟著吹 */
+  noListen(){const e=q('#psMode option[value=listen]');if(e)e.remove();if(o.mode==='listen'){o.mode='follow';save();}render();},listenOnce(fn){once='listen';try{fn();}finally{once='';}},get inst(){return o.inst;},get vol(){return o.vol/100;}};
 })(window);
