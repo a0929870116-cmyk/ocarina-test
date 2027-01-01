@@ -27,7 +27,9 @@ function applyTasks(){
   TASKS.length=0;src.forEach(t=>TASKS.push(Object.assign({},t)));
 }
 applyTasks();
-const BUDGET=20,NEED_STAR=40,WK='olm_wk_v2';
+const BUDGET=20,JAR_MAX=79,WK='olm_wk_v2';   /* JAR_MAX：罐子最多存幾顆（滿了多的先留著，回遊戲頁開島時結算） */
+/* 開一座島要幾顆（1/1）：學生版第 1 座 15、第 2～12 座 24，課堂和在家相同。open＝已開幾座，不給就讀存檔。只改這裡，全站一起變 */
+function isleNeed(open){return (open==null?OLMSave.read(OLMSave.K.TEST).open|0:open)<1?15:24;}
 const ELEM_ON=true;   /* 11/12 20:5x 使用者決定：每週任務恢復掉水晶碎片（先前 11/12 早上曾停用，關掉改 false） */
 /* 12/07 使用者決定（學生反應太難）：星星糖改兩層——「吹完一遍」＝基本進度（BASE_SHARE 比例，每任務每天最多 PART_DAY 次、達 PART_T 次拿滿），
    「全對」＝加碼（其餘比例，達 T 次拿滿）。水晶碎片仍只看全對超額。
@@ -109,7 +111,7 @@ function recordPart(taskId){try{
   const delta=earned(P)-P.given;
   if(delta>0){
     const o=OLMSave.read(OLMSave.K.TEST);if(o.jar==null)o.jar=0;
-    P.given+=delta;o.jar=Math.min(NEED_STAR*2-1,(o.jar|0)+delta);
+    P.given+=delta;o.jar=Math.min(JAR_MAX,(o.jar|0)+delta);
     OLMSave.patch(OLMSave.K.TEST,function(d){d.jar=o.jar;});
   }
   save();
@@ -140,25 +142,25 @@ function recordFree(id){
   if(TRY){try{sessionStorage.setItem(TRYKEY,JSON.stringify(o));}catch(e){}}
   else{
     P.played=(P.played|0)+1;
-    if(candy)OLMSave.patch(OLMSave.K.TEST,function(d){d.jar=Math.min(NEED_STAR*2-1,(d.jar|0)+candy);});
+    if(candy)OLMSave.patch(OLMSave.K.TEST,function(d){d.jar=Math.min(JAR_MAX,(d.jar|0)+candy);});
     save();
   }
   return {n:o.fs[id],candy,on:i.on,left:freeInfo().left};
 }
-/* 全對一次：記該任務次數、算本週該拿幾顆、把新增的加進遊戲頁存檔（olm_test_v1 的 jar，上限 NEED_STAR）。回傳畫面提示 */
+/* 全對一次：記該任務次數、算本週該拿幾顆、把新增的加進遊戲頁存檔（olm_test_v1 的 jar，上限 JAR_MAX）。回傳畫面提示 */
 function recordPerfect(taskId){try{
   const TASK=taskById(taskId);if(!TASK)return '';
   P.tasks[taskId]=(P.tasks[taskId]|0)+1;P.total=(P.total|0)+1;
   const delta=earned(P)-P.given;
   const o=OLMSave.read(OLMSave.K.TEST);if(o.succ==null)o.succ=0;if(o.jar==null)o.jar=0;
   o.succ=(o.succ|0)+1;
-  if(delta>0){P.given+=delta;o.jar=Math.min(NEED_STAR*2-1,(o.jar|0)+delta);   /* 上限放到 79：罐滿後多的星星糖留著，回遊戲頁開島時結算 */}
+  if(delta>0){P.given+=delta;o.jar=Math.min(JAR_MAX,(o.jar|0)+delta);   /* 上限 JAR_MAX：罐滿後多的星星糖留著，回遊戲頁開島時結算 */}
   const ed=elemEarned(P)-P.elem;
   let ename='';
   if(ed>0){P.elem+=ed;P.bag=(P.bag|0)+ed;ename=addTypedElem(ed);}
   OLMSave.patch(OLMSave.K.TEST,function(d){d.succ=o.succ;d.jar=o.jar;});
   save();
-  const full=(o.jar|0)>=NEED_STAR;
+  const full=(o.jar|0)>=isleNeed();
   const em=ELEM_ON?' 本週水晶碎片 '+P.elem+'／'+ELEM_CAP:'';
   if(ed>0)return '（獲得「'+ename+'」×'+ed+'！'+em+(delta>0?'，另 +'+delta+' 星星糖':'')+'）';
   if(delta>0)return '（+'+delta+' 星星糖，本週已拿 '+P.given+'／'+BUDGET+(full?'，星星罐滿了':'')+'）';
@@ -197,7 +199,7 @@ function recordLog(taskId,perfect,errs){
   }catch(e){return false;}
 }
 
-g.OLM_WK={TASKS,BUDGET,BASE_SHARE,PART_T,PART_DAY,partT,taskProg,taskDone,taskBar,recordPart,NEED_STAR,WK,ELEM_EVERY,ELEM_CAP,weightOf,weights,qList,qOf,taskById,taskUrl,taskLabel,
+g.OLM_WK={TASKS,BUDGET,BASE_SHARE,PART_T,PART_DAY,partT,taskProg,taskDone,taskBar,recordPart,isleNeed,get NEED_STAR(){return isleNeed();},WK,ELEM_EVERY,ELEM_CAP,weightOf,weights,qList,qOf,taskById,taskUrl,taskLabel,
   freeInfo,freeStars,recordFree,FREE_STAR,TRY,
   todayKey,weekIdx,earned,overflow,elemEarned,load,save,reload,recordPlayed,recordPerfect,addTypedElem,recordLog,errsFrom,applyTasks,waiting,
   get P(){return P;}};
