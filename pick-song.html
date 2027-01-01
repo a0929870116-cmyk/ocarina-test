@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>陶笛失落地圖｜自己選歌吹</title>
 <!-- 自己選歌吹（寒假直接練習）：練習頁的按鈕 → 這頁選一首 → song-practice.html?song=<id>&free=1
-     歌單＝OLM_SONGS.catalog()（沒有時用 SONGS）；星星與星星糖在 wk-core.js（freeInfo／recordFree）。?try=1＝預覽，只看不存。 -->
+     歌單＝OLM_SONGS.catalog()（沒有時用 SONGS）；星星與星星糖在 wk-core.js（freeInfo／recordFree）。?try=1＝預覽，只看不存。
+     學生版（登入）照冊別、課本順序：老師指定課本的學生只看得到那一冊；沒指定的用下拉選單選，會記住。訪客不分冊。
+     預覽：?try=1&book=b＝當成指定 B 冊的學生；?try=1&book=＝當成沒指定的學生。 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
@@ -37,6 +39,11 @@ ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;
 .song .s b{font-weight:400;color:var(--gold)}
 .song.last{border-color:var(--ink);background:#fff8}
 .more{width:100%;min-height:46px;margin-top:10px;border:2px dashed var(--ink-2);border-radius:12px;background:none;color:var(--ink-2);font-size:16px}
+.lvl{display:inline-block;margin-left:8px;padding:0 7px;border:1.5px solid var(--line);border-radius:8px;font-family:'Noto Sans TC',sans-serif;font-size:13px;line-height:1.5;color:var(--ink-2);vertical-align:middle;white-space:nowrap}
+.bk{font-family:var(--head);font-size:22px;margin:18px 0 0}
+.bksel{margin-top:18px}
+.catsel{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:10px;font-weight:700}
+.catsel select{min-height:48px;font:inherit;font-size:17px;color:var(--ink);background:#fff;border:2px solid var(--ink-2);border-radius:10px;padding:6px 12px;width:100%}
 .empty{text-align:center;padding:28px 10px;border:2px dashed var(--line);border-radius:12px}
 .how{border:2.5px solid var(--ink);border-radius:16px;background:var(--vellum-2);padding:14px;margin:0 0 14px;box-shadow:0 3px 0 var(--shadow)}
 .how svg{display:block;width:100%;height:auto}
@@ -69,12 +76,13 @@ ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;
 
   <div class="candy" id="candy" hidden></div>
   <button class="dice" id="dice" type="button">幫我選一首</button>
+  <div id="book" hidden></div>   <!-- 學生版：冊名，或選冊別的下拉選單 -->
   <div class="tabs" id="tabs" role="group" aria-label="難度"></div>
   <ul id="list"></ul>
   <button class="more" id="more" type="button">看更多歌</button>
 </div>
-<script src="songs-core.js?v=2"></script>   <!-- 歌單只有歌名；樂譜點歌後才拿 -->
-<script src="songs-index.js?v=2"></script>
+<script src="songs-core.js?v=6"></script>   <!-- 歌單只有歌名；樂譜點歌後才拿 -->
+<script src="songs-index.js?v=4"></script>
 <script src="songdb.js?v=1"></script>
 <script>
 (function(){
@@ -87,12 +95,36 @@ try{const o=JSON.parse(sessionStorage.getItem(SS)||'{}');if(LV[o.lv])lv=o.lv;all
 /* 難度表（由易到難排好）：高音、16 分音符、升降記號、短音比例、長度各加分，0～1 簡單、2～3 中等、4 以上挑戰。
    登入後才下載樂譜，選歌時手機上沒有音符資料，所以先算好寫在這裡；表上沒有的歌（老師後來上傳的）放「中等」最後。 */
 const LEVEL=[
-  's1u01 s1u03 s1u04 s1u06 s1d06 s2u02 s2u03 s2d03 s2d05 s2d09 s3u05 s1d07 s1u05 s1d08 s1d05 s4d03 s3u01 s1u02 s3u03 s2d08 s2d10 s1d02 s4u08 s4u09 s1d09 s3d03 s5u09 s2u01',
-  's1u07 s3d06 s2d06 s3u04 s2u07 s1d10 s3d01 s1d04 s4u07 s6u09 s6d02 s4d10 s1d01 s2d02 s2d01 s4d01 s6d01 s4u10 s3u02 s1d03 s2d04 s2d07 s3d08 s3d11 s6u02 s5d06 s6u08 s3d09 s5d01 s3d05 s3d07 s3u06 s3d04 s4u03 s4d07 s4d08 s5d04 s4u05 s6d05',
-  's3d10 s4d02 s3u07 s3u10 s3d02 s4u02 s5d08 s3u09 s6u01 s5u03 s5u06 s3u08 s5u01 pig s4u01 s4u06 s3u11 s2u09 s6d07 s4d05 s5d07 s4d09 s5d09 s5u07 s6u03 s6d08 s5u04 s5d02 s5u02 s2u06 s5u05 s5u10 s6u10 s4u04 s5d05 s6u04 s6d04 s6u06 s4d04 s5d10 s6d06 s6u07 s5d03 s6d09 s5u08 s6u05 s4d06 s6d03 star'];
+  'a01 a08 a03 a09 a02 b02 s1u01 s1u03 b01 s1u04 s1u06 s1d06 c08 b08 s2u02 a04 s2u03 b14 s3u05 s2d03 b03 s2d05 s2d09 s1d07 a14 s1u05 a05 s1d08 s1d05 s3u01 b05 s4d03 s1u02 c01 a11 s3u03 s2d08 s2d10 a13 s1d02 s4u08 c03 c07 s4u09 s1d09 c11 s3d03 s5u09 b06 b13 b09 c09 s2u01',
+  's1u07 a06 b10 s3d06 s3u04 c04 s2d06 b11 b04 s2u07 b07 s1d10 d01 s3d01 s1d04 s4u07 s6u09 d04 s6d02 s4d10 a07 s1d01 c02 s2d02 c05 s2d01 s4d01 b15 c06 s3u02 b12 s6d01 s4u10 d03 d08 s1d03 s2d04 c10 s2d07 s3d08 s3d11 s6u02 d02 s5d06 s6u08 c12 s3d09 s5d01 s3d05 s3d07 s3u06 a12 s3d04 d07 s4u03 d11 s4d07 c15 s4d08 s5d04 s4u05 e02 s6d05 e09',
+  's3d10 s4d02 s3u07 s3u10 s3d02 s4u02 s5d08 s3u09 s6u01 b16 s5u03 d10 d05 s5u06 s3u08 d09 s5u01 d13 pig e12 s4u01 s4u06 e01 s3u11 s2u09 s6d07 s4d05 s5d07 d14 s4d09 d06 s5d09 e07 s5u07 c14 s6u03 s6d08 s5u04 e11 s5d02 s5u02 e03 c13 s2u06 a10 s5u05 s5u10 e05 s6u10 s4u04 s5d05 s6u04 s6d04 s6u06 s4d04 e13 s5d10 s6d06 s6u07 d12 e08 s5d03 s6d09 e04 s5u08 s6u05 e06 s4d06 star s6d03 e10'];
 const RANK={};LEVEL.forEach((t,i)=>t.split(' ').forEach((id,k)=>{RANK[id]=[i,k];}));
 const CAT={};
-function catalog(){return OLM_SONGS.catalog?OLM_SONGS.catalog():Object.values(OLM_SONGS.SONGS);}   /* catalog()：能吹的曲目（登入＝全部，訪客＝訪客曲） */
+/* 學生版：分冊。demo＝預覽網址帶了 book */
+const q=new URLSearchParams(location.search),demo=TRY&&q.has('book'),sid=(()=>{try{return sessionStorage.getItem('olm_live_sid')||'';}catch(e){return '';}})();
+const BOOKED=(!!sid||demo),BOOKS=((window.OLM_SONG_INDEX||{}).BOOKS||[]);
+const bookName=id=>(BOOKS.find(b=>b.id===id)||{name:id}).name;
+let bk='';
+function given(){   /* 老師指定的課本（cloud-tasks.js 登入後存進手機） */
+  let id='';if(demo)id=q.get('book');else{const b=OLMSave.read('olm_book_v1');if(b&&b.sid===sid)id=b.id||'';}
+  return Object.values(CAT).some(s=>s.book===id)?id:'';
+}
+function pickBook(){
+  const has=id=>Object.values(CAT).some(s=>s.book===id),g=given();if(g)return bk=g;
+  if(has(bk))return bk;
+  let k='';try{k=TRY?sessionStorage.getItem('olm_pick_bk'):OLMSave.read('olm_elf_v1').bk;}catch(e){}
+  const l=CAT[Core.freeInfo().last];
+  return bk=has(k)?k:l?l.book:(BOOKS.find(b=>has(b.id))||{id:''}).id;
+}
+const inBook=()=>Object.values(CAT).filter(s=>s.book===bk);   /* 索引的順序＝課本順序 */
+function drawBook(){
+  const g=given(),box=$('book');box.hidden=false;box.innerHTML='';
+  if(g){const h=document.createElement('h2');h.className='bk';h.style.fontWeight=400;h.textContent=bookName(g);box.append(h);return;}
+  box.innerHTML='<label class="catsel bksel"><span>冊別</span><select id="bkSel"></select></label>';const se=$('bkSel');
+  BOOKS.filter(b=>Object.values(CAT).some(s=>s.book===b.id)).forEach(b=>se.add(new Option(b.name,b.id,false,b.id===bk)));
+  se.onchange=()=>{bk=se.value;if(TRY)sessionStorage.setItem('olm_pick_bk',bk);else OLMSave.patch('olm_elf_v1',o=>{o.bk=bk;});draw();$('bkSel').focus({preventScroll:true});};
+}
+function catalog(){return OLM_SONGS.catalog?OLM_SONGS.catalog(demo):Object.values(OLM_SONGS.SONGS);}   /* catalog()：能吹的曲目（登入＝全部，訪客＝訪客曲） */
 function sortSongs(){
   songs=[[],[],[]];Object.keys(CAT).forEach(k=>delete CAT[k]);
   catalog().forEach(s=>{CAT[s.id]=s;songs[(RANK[s.id]||[1])[0]].push(s);});
@@ -107,6 +139,7 @@ function row(s,last){
   b.innerHTML='<span class="n"></span><span class="s" role="img"><b></b></span>';
   const n=b.querySelector('.n');n.textContent=s.title;
   if(last){const t=document.createElement('small');t.textContent='上次吹的';n.prepend(t);}
+  if(BOOKED&&RANK[s.id]){const t=document.createElement('span');t.className='lvl';t.textContent=LV[RANK[s.id][0]];n.append(t);}
   const st=b.querySelector('.s');st.setAttribute('aria-label',k+' 顆星');st.firstChild.textContent='★'.repeat(k);st.append('☆'.repeat(Core.FREE_STAR-k));
   b.addEventListener('click',()=>open(s.id));li.appendChild(b);return li;
 }
@@ -116,7 +149,7 @@ function render(){
 function draw(){
   const any=songs.some(a=>a.length),f=Core.freeInfo(),ul=$('list');
   try{sessionStorage.setItem(SS,JSON.stringify({lv,all}));}catch(e){}
-  $('dice').hidden=!any;$('tabs').hidden=songs.filter(a=>a.length).length<2;   /* 訪客只有一種難度時不顯示分頁 */
+  $('dice').hidden=!any;$('tabs').hidden=BOOKED||songs.filter(a=>a.length).length<2;   /* 訪客只有一種難度時不顯示分頁 */
   $('candy').hidden=!f.on||!any;
   if(f.on){const c=$('candy');c.textContent='今天的星星糖';for(let i=0;i<f.day;i++){const d=document.createElement('i');if(i<f.today)d.className='on';c.appendChild(d);}
     c.setAttribute('role','img');c.setAttribute('aria-label','今天的星星糖 '+f.today+'／'+f.day);}
@@ -125,14 +158,18 @@ function draw(){
   LV.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(i===lv));b.hidden=!songs[i].length;b.addEventListener('click',()=>{lv=i;all=false;draw();});$('tabs').appendChild(b);});
   ul.innerHTML='';
   if(!any){const li=document.createElement('li');li.className='empty';li.textContent='先登入，就能選歌來吹。';ul.appendChild(li);$('more').hidden=true;return;}
+  if(BOOKED){
+    pickBook();drawBook();const l=CAT[f.last];if(l&&l.book===bk)ul.appendChild(row(l,true));   /* 上次吹的：只放這一冊的；下面照課本順序，不抽掉 */
+    inBook().forEach(s=>ul.appendChild(row(s)));$('more').hidden=true;return;
+  }
   const last=CAT[f.last];if(last)ul.appendChild(row(last,true));
   const a=songs[lv].filter(s=>s!==last);
   (all?a:a.slice(0,PAGE)).forEach(s=>ul.appendChild(row(s)));
   $('more').hidden=all||a.length<=PAGE;
 }
 $('more').addEventListener('click',()=>{all=true;draw();});
-/* 幫我選一首：在目前的難度裡，優先挑還沒吹過的 */
-$('dice').addEventListener('click',()=>{const a=songs[lv];if(!a.length)return;const f=a.filter(s=>!Core.freeStars(s.id)),p=f.length?f:a;open(p[Math.floor(Math.random()*p.length)].id);});
+/* 幫我選一首：在目前的難度（學生版：這一冊）裡，優先挑還沒吹過的 */
+$('dice').addEventListener('click',()=>{const a=BOOKED?inBook():songs[lv];if(!a.length)return;const f=a.filter(s=>!Core.freeStars(s.id)),p=f.length?f:a;open(p[Math.floor(Math.random()*p.length)].id);});
 $('back').addEventListener('click',()=>{if(history.length>1)history.back();else location.href='game-test.html#practice';});
 
 /* 使用解說：第一次自動展開（記在 olm_elf_v1.tips.free，預覽只記這個分頁） */
